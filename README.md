@@ -8,7 +8,7 @@ This is the Rust edition of the Python prototype [GiaKhanh2474/VATOpportunity-Ag
 
 ## Build
 
-Requires Rust 1.85 or newer.
+Requires Rust 1.95 or newer; `rust-toolchain.toml` pins 1.100.1, the version it was tested with.
 
 ```powershell
 cargo build --release
