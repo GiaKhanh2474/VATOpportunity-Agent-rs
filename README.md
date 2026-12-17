@@ -4,6 +4,8 @@
 
 **Live demo (read-only, deterministic planner):** https://vatopportunity-rs.vercel.app
 
+**Technical documentation (Vietnamese), comparing this Rust edition with the Python edition:** [docs/TAI_LIEU_KY_THUAT.md](docs/TAI_LIEU_KY_THUAT.md)
+
 > SYNTHETIC DATA — DEMONSTRATION ONLY. Every region, category, firm and invoice in this repository is fictional. No real taxpayer data is used or needed.
 
 This is the Rust edition of the Python prototype [GiaKhanh2474/VATOpportunity-Agent](https://github.com/GiaKhanh2474/VATOpportunity-Agent), and this repository continues that repository's history. It has the same analysis rules, agent states, web pages and local LLM (Ollama, `qwen2.5:1.5b`). The HTML templates, CSS and JavaScript are the Python app's files, rendered with MiniJinja. One binary, no Python runtime.
