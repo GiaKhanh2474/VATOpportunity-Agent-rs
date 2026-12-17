@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/index.py": {
+    "src/main.rs": {
       "maxDuration": 60,
-      "includeFiles": "{agent,analytics,config,reports,web}/**,data/synthetic_vat_invoices.csv,data/dataset_manifest.json,data/truth_manifest.json"
+      "includeFiles": "{config,web}/**,data/synthetic_vat_invoices.csv,data/dataset_manifest.json,data/truth_manifest.json,data/scenarios.yaml,data/samples/**"
     }
   }
 }

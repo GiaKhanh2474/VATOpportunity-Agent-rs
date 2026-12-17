@@ -1,9 +1,9 @@
 {
   "dataset": "synthetic_vat_invoices.csv",
-  "generator_version": "1.0.0",
+  "generator_version": "1.0.0-rs",
   "seed": 42,
-  "rows": 47208,
-  "sha256": "3241d22da0403416610039abf0a7e0cf92ab2742956723f91bb42bd84e0f404a",
+  "rows": 45856,
+  "sha256": "edfe15175d93df805c8d1dc465a618eaba016bde675303252e0a0eff34c3859d",
   "scenarios_sha256": "a5583f1e6fc7c9a5252eb14570b00ca75006527250366833536add6a63037347",
   "period": [
     "2023-01",

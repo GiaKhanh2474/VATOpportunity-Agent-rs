@@ -1,13 +1,6 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
+/target
+/runs
+/data/datasets
+/eval/results
 .env
-runs/
-eval/results/*.jsonl
-exports/
-data/datasets/
-.vercel
-eval/results/*.jsonl
-
 .vercel

@@ -1,0 +1,35 @@
+[package]
+name = "vatopp"
+version = "0.1.0"
+edition = "2021"
+description = "VATOpportunity Agent: evidence-grounded market-opportunity discovery from synthetic VAT invoice aggregates"
+publish = false
+default-run = "vatopp"
+
+[dependencies]
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+csv = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+sha2 = "0.10"
+regex = "1"
+fancy-regex = "0.17"
+clap = { version = "4", features = ["derive"] }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+ureq = { version = "3", default-features = false, features = ["json"] }
+minijinja = { version = "2", features = ["loader", "json", "urlencode", "preserve_order"] }
+getrandom = "0.4.4"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+minijinja-contrib = { version = "2", features = ["pycompat"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

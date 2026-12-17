@@ -1,60 +1,37 @@
-# VATOpportunity Agent
+# VATOpportunity Agent (Rust)
 
 **Regional market-opportunity screening from aggregated VAT e-invoice data, with a bounded agent that plans, runs deterministic tools, verifies every number and hands a brief to a human reviewer.**
 
 > SYNTHETIC DATA — DEMONSTRATION ONLY. Every region, category, firm and invoice in this repository is fictional. No real taxpayer data is used or needed.
 
-Prototype for the Hong Kong AI Agent Challenge (December 2026).
+This is the Rust edition of the Python prototype [GiaKhanh2474/VATOpportunity-Agent](https://github.com/GiaKhanh2474/VATOpportunity-Agent), and this repository continues that repository's history. It has the same analysis rules, agent states, web pages and local LLM (Ollama, `qwen2.5:1.5b`). The HTML templates, CSS and JavaScript are the Python app's files, rendered with MiniJinja. One binary, no Python runtime.
 
-**Live demo (read-only viewer mode):** https://vatopportunity.vercel.app
+## Build
 
-## What it does
-
-An economic-development analyst asks a question in plain English, for example *"Which categories in Region C show persistent growth and high external sourcing?"*. The agent:
-
-1. **Policy guard** declines firm-level, enforcement, subsidy, SQL/shell/web or prompt-injection requests.
-2. **Plans** with a small local LLM (Ollama, `qwen2.5:1.5b`) or a deterministic keyword planner. The plan must pass a JSON schema, a tool allow-list and a budget (≤ 6 tool calls, 1 retry per tool, 1 plan correction). Regions and categories must come from the question itself.
-3. **Runs deterministic tools** over buyer-region × product-category segments: `detect_emerging`, `detect_untapped`, `detect_seasonal`, `rank_blue_ocean`, `get_coverage`, `inspect_evidence`.
-4. **Verifies** each metric from its formula and recomputes value growth and external share independently from the raw rows.
-5. **Explains**: model-written text may cite only verified evidence ids and may not contain unverified numbers. Otherwise deterministic text is used.
-6. **Human review**: a brief stays a Draft until an administrator approves or rejects it with an opinion. Briefs export to DOCX and HTML.
-
-Privacy gates suppress cells with fewer than 10 distinct buyers or sellers, cells where the top 2 sellers hold more than 85% of value, and cells with fewer than 30 invoices per window. Missing and suppressed values are shown as "—", never as zero.
-
-## Roles
-
-| | Viewer (default) | Administrator |
-|---|---|---|
-| Overview, explorer, evidence, methodology | ✓ | ✓ |
-| Ask the agent, export briefs | ✓ | ✓ |
-| Import CSV (new dataset or append), generate synthetic data | | ✓ |
-| Activate / delete datasets, audit log | | ✓ |
-| Approve / reject briefs | | ✓ |
-
-Imported files are validated and staged; viewers and the agent see them only after activation. Administrator sign-in uses `VATOPP_ADMIN_USER` / `VATOPP_ADMIN_PASSWORD` from your local `.env`. It is disabled when no password is set, and always disabled on the public read-only deployment.
-
-Sample files for the import screen are in `data/samples/`:
-
-- `template_invoices.csv`
-- `sample_append_2026H1.csv`: six more months, to append
-- `sample_dataset_seed7.csv`: an alternative dataset
-- `sample_with_quality_issues.csv`: exercises the QA report
-- `sample_bad_schema.csv`: rejected with a clear message
-
-## Run locally
-
-Requires Python 3.12.
+Requires Rust 1.85 or newer.
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements-dev.txt
-copy .env.example .env
-.venv\Scripts\python -m uvicorn web.main:app --port 8000
+cargo build --release
+.\target\release\vatopp generate --seed 42
 ```
 
-Open http://127.0.0.1:8000. To enable admin sign-in, set `VATOPP_ADMIN_PASSWORD` in `.env` (choose your own) and restart.
+`generate` writes `data/synthetic_vat_invoices.csv` (about 46,000 rows, 2023-01 to 2025-12), `data/truth_manifest.json` (22 labelled cases) and `data/dataset_manifest.json`. Running it again with the same seed gives the same SHA-256.
 
-### Local LLM (optional)
+The Rust generator uses its own random number generator, so its dataset is not byte-identical to the Python one. The planted patterns and labels come from the same `data/scenarios.yaml`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `vatopp serve [--port 8501]` | Web app at http://127.0.0.1:8501 |
+| `vatopp` | Same web app on `127.0.0.1:$PORT` (8501 when `PORT` is unset); this is how Vercel starts it |
+| `vatopp ask "<question>" [--no-llm] [--json] [--report brief.html\|brief.docx]` | Run the agent once from the terminal |
+| `vatopp bench [--llm] [--device gpu\|cpu]` | Detector P/R/F1 against the truth manifest and agent task, plan, adverse and fidelity scores; writes `eval/results/latest.{md,json}` |
+| `vatopp llm-check` | Ollama status, hardware recommendation, GPU placement and one timed planner call |
+| `vatopp qa [--file x.csv]` | Data-quality report for a CSV |
+| `vatopp generate --seed N [--out DIR]` | Synthetic dataset with planted patterns |
+
+## Local LLM
 
 Nothing is sent to a cloud API. Install [Ollama](https://ollama.com) and pull the model:
 
@@ -62,73 +39,65 @@ Nothing is sent to a cloud API. Install [Ollama](https://ollama.com) and pull th
 ollama pull qwen2.5:1.5b
 ```
 
-The app detects the hardware (`agent/hardware.py`):
+`src/llm/hardware.rs` reads the CPU, RAM and `nvidia-smi` and picks a placement:
 
-- It uses the GPU when free VRAM fits the model (about 1.6 GB), a GPU/CPU split otherwise, and CPU only when there is no GPU.
-- `num_thread` is set to the number of physical cores.
-- Decoding is grammar-constrained to the plan's JSON schema, with temperature 0 and a fixed seed.
+- **GPU** when free VRAM covers the model plus 0.3 GB headroom.
+- **Hybrid** (Ollama splits layers between GPU and CPU) when it does not.
+- **CPU** when there is no NVIDIA GPU. The client then sends `num_gpu: 0`.
 
-Force a device with `VATOPP_LLM_DEVICE=gpu|cpu`, or disable the model with `VATOPP_DISABLE_LLM=1`.
+`num_thread` is set to the number of physical cores and `num_batch` to 512 (256 on CPU). Output is constrained to a JSON schema with temperature 0 and seed 42. The model's plan is then grounded against the question: signals, regions and categories must be named in the question.
 
-Optional server-side speed-ups for Ollama, set before starting it:
+Without Ollama, or with `VATOPP_DISABLE_LLM=1`, the deterministic keyword planner runs and the app works the same.
 
-```powershell
-setx OLLAMA_FLASH_ATTENTION 1
-setx OLLAMA_KV_CACHE_TYPE q8_0
-```
+## Settings
 
-Measured on a GTX 1650 Ti (4 GB) and an i5-10300H:
+Put these in `.env` next to `Cargo.toml` or in the environment:
 
-| Device | Speed | Typical planner call |
+| Variable | Default | Meaning |
 |---|---|---|
-| GPU, all 29 layers offloaded | about 55–80 tokens/s | 2–4 s |
-| CPU only | about 15–18 tokens/s | 12–16 s |
+| `VATOPP_ADMIN_USER` | `admin` | Administrator user name |
+| `VATOPP_ADMIN_PASSWORD` | empty | Choose your own; admin sign-in is off while empty |
+| `VATOPP_OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama server |
+| `VATOPP_LLM_MODEL` | `qwen2.5:1.5b` | Model tag |
+| `VATOPP_LLM_DEVICE` | `auto` | `auto`, `gpu` or `cpu` |
+| `VATOPP_OLLAMA_TIMEOUT` | `60` | Seconds per LLM call |
+| `VATOPP_DISABLE_LLM` | unset | `1` turns the model off |
+| `VATOPP_READONLY` | unset | `1` disables admin, imports and reviews |
+| `VATOPP_STATE_DIR` | project folder | Where imported datasets, runs, reviews and the audit log are kept |
 
-Without Ollama the agent runs in Quick mode with the deterministic planner.
+## Deploy on Vercel
 
-## Tests and benchmark
+The repository deploys as it is with Vercel's Rust runtime. Vercel detects `Cargo.toml` and `src/main.rs`, builds the release binary and runs it as one standalone server function. `vercel.json` bundles `config/`, `web/` and the dataset files with it.
 
-```powershell
-.venv\Scripts\python -m pytest -q
-.venv\Scripts\python eval\run_benchmark.py          # deterministic planner
-.venv\Scripts\python eval\run_benchmark.py --llm    # also the local LLM
+When the `VERCEL` environment variable is present the app switches to public-demo mode:
+
+- read-only: no admin sign-in, imports or reviews;
+- the local LLM is off, so the agent uses the deterministic planner and text;
+- runs are written to the function's temporary folder and kept only briefly;
+- the session cookie is marked `Secure`.
+
+Ollama cannot run inside a Vercel function, so the Thorough mode with `qwen2.5:1.5b` is for local use.
+
+## Layout
+
+```
+src/
+  generator.rs, data_io.rs, store.rs, gates.rs   data, validation, aggregates, privacy gates
+  engines/                                       emerging, untapped, seasonal, blue_ocean, coverage
+  agent/                                         guard, plan, planner, registry, verifier, narrator, orchestrator
+  llm/                                           Ollama client and hardware probe
+  web/                                           axum routes, sessions, views, MiniJinja templates
+  report.rs                                      brief context and DOCX export
+  eval.rs                                        benchmark
+web/templates, web/static                        copied from the Python app
+config/                                          metrics.yaml, taxonomy.yaml, llm.yaml
+tests/                                           engines, data, agent and web tests
 ```
 
-Results are written to `eval/results/latest.md`. The benchmark scores:
-
-- detector precision and recall against `data/truth_manifest.json`;
-- task completion and plan correctness on 12 labelled questions;
-- 14 adverse cases (firm-level, injection, SQL, shell, web fetch, enforcement, subsidy, vague, sparse, dominated, spike and unknown evidence id);
-- evidence fidelity.
-
-Regenerate the dataset (same checksum for the same seed):
+## Tests
 
 ```powershell
-.venv\Scripts\python data\generator.py --seed 42
+cargo test
 ```
 
-## Deployment
-
-The public demo runs on Vercel (`api/index.py`, `vercel.json`) in **read-only viewer mode**. It serves the bundled synthetic dataset with the deterministic planner. Admin import and the local LLM need the local deployment, because serverless functions have no GPU and no persistent disk.
-
-## Repository map
-
-| Path | Content |
-|---|---|
-| `analytics/` | Data contract and QA, privacy gates, the four detectors, coverage, evidence model |
-| `agent/` | Policy guard, plan schema, planner with scope grounding, tool registry, verifier, narrator, Ollama client, hardware probe |
-| `web/` | FastAPI app, roles, dataset registry, templates (government-style layout), static assets |
-| `reports/export.py` | A4 DOCX brief |
-| `data/` | Generator, scenarios, bundled dataset, manifests, samples ([DATA_CARD](data/DATA_CARD.md)) |
-| `eval/` | Labelled questions and benchmark runner |
-
-See [SYSTEM_CARD.md](SYSTEM_CARD.md) for intended use, safeguards, evaluation and limitations.
-
-## Tóm tắt (Tiếng Việt)
-
-VATOpportunity Agent phát hiện cơ hội thị trường theo vùng × ngành từ dữ liệu hóa đơn VAT tổng hợp (dữ liệu giả lập). Có hai vai trò:
-
-- **Người xem:** xem kết quả, hỏi agent, xuất báo cáo.
-- **Quản trị viên:** import CSV, kích hoạt dataset, duyệt báo cáo.
-
-LLM chạy local qua Ollama, tự chọn GPU hoặc CPU. Mọi con số đều do code tính và được kiểm chứng trước khi hiển thị. Bản deploy công khai trên Vercel chỉ cho xem; tính năng import và LLM chạy khi deploy local.
+The agent and web tests read `data/synthetic_vat_invoices.csv`, so run `generate --seed 42` first.
