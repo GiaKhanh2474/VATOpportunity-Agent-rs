@@ -3,4 +3,5 @@
 /data/datasets
 /eval/results
 .env
+.env.local
 .vercel
