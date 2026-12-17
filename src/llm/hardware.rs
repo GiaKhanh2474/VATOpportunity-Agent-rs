@@ -98,8 +98,11 @@ pub fn probe() -> &'static HardwareProfile {
     })
 }
 
+pub const VRAM_RESERVE_GB: f64 = 0.3;
+
 pub fn recommend(profile: &HardwareProfile, model: &str, device_pref: &str, num_ctx: u32) -> RuntimeRecommendation {
     let need = model_footprint_gb(model);
+    let required = ((need + VRAM_RESERVE_GB) * 10.0).round() / 10.0;
     let gpu = profile.best_gpu();
     let free_gb = gpu.map(|g| g.free_mb as f64 / 1024.0).unwrap_or(0.0);
     let threads = profile.cpu_physical.max(1);
@@ -116,19 +119,23 @@ pub fn recommend(profile: &HardwareProfile, model: &str, device_pref: &str, num_
         Some(_) if device_pref == "cpu" => {
             rec("cpu", 256, format!("CPU forced by configuration: CPU inference with {threads} threads (one per physical core)."))
         }
-        Some(g) if free_gb >= need + 0.3 => rec(
+        Some(g) if free_gb >= required => rec(
             "gpu",
             512,
-            format!("{}: {free_gb:.1} GB free VRAM fits the model (~{need:.1} GB): all layers on GPU.", g.name),
+            format!(
+                "{}: {free_gb:.1} GB free VRAM fits the model (~{need:.1} GB + {VRAM_RESERVE_GB:.1} GB reserve): all \
+                 layers on GPU.",
+                g.name
+            ),
         ),
         Some(g) => rec(
             "hybrid",
             512,
             format!(
-                "{}: {free_gb:.1} GB free VRAM < ~{:.1} GB needed (model {need:.1} GB + 0.3 GB headroom): Ollama offloads as many layers as fit and runs \
-                 the rest on {threads} CPU threads.",
+                "{}: {:.1} GB free VRAM < ~{required:.1} GB needed (model ~{need:.1} GB + {VRAM_RESERVE_GB:.1} GB \
+                 reserve): Ollama offloads as many layers as fit and runs the rest on {threads} CPU threads.",
                 g.name,
-                need + 0.3
+                (free_gb * 10.0).floor() / 10.0
             ),
         ),
     }

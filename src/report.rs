@@ -171,8 +171,17 @@ pub fn brief_docx(run: &RunResult, review: Option<&Review>) -> anyhow::Result<Ve
         body.push_str(&list_item(&format!("{} [{}] {}", t.state, t.status, t.detail), &format!("{}.", i + 1)));
     }
     if let Some(v) = &run.verification {
+        let narrative = if v.narrative_issues.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " The local model's explanation failed the claim check ({} issue(s)) and was replaced by \
+                 code-generated text.",
+                v.narrative_issues.len()
+            )
+        };
         body.push_str(&para(&format!(
-            "Verification: {} metrics recomputed, {} independent checks, {} issue(s).",
+            "Verification: {} metrics recomputed, {} independent checks, {} issue(s).{narrative}",
             v.checked_metrics,
             v.independent_checks,
             v.issues.len()

@@ -14,6 +14,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 serde_yaml = "0.9"
 csv = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+sha1 = "0.10"
 sha2 = "0.10"
 regex = "1"
 fancy-regex = "0.17"

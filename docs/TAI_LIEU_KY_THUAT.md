@@ -15,9 +15,10 @@ Tài liệu gồm hai phần. Phần A mô tả những gì hai bản dùng chun
 ## Tóm tắt
 
 - Hai bản giải cùng một bài toán, dùng chung cấu hình (`config/*.yaml`), bộ câu hỏi đánh giá (`eval/questions.yaml`) và giao diện (template HTML, CSS, JS chép nguyên từ bản Python).
-- Ở chế độ không LLM, cả hai đạt 12/12 câu hỏi, 14/14 tình huống bất lợi và 12/12 lần kiểm chứng số liệu. Có LLM cục bộ, cả hai vẫn 12/12 câu hỏi và 14/14 tình huống bất lợi; mục kiểm chứng dao động 11–12/12 vì một lỗi đo lường chung của hai bản ([mục 4.2](#42-chế-độ-thorough-có-llm)).
+- Cả hai đạt 12/12 câu hỏi, 14/14 tình huống bất lợi và 12/12 lần kiểm chứng bằng chứng, ở cả chế độ không LLM lẫn có LLM cục bộ. Có LLM, hai bản cho cùng kết quả ở từng câu; bản Python chậm hơn vì schema kế hoạch của nó bắt model viết thêm ba trường ([mục 4.2](#42-chế-độ-thorough-có-llm)).
 - Bản Python là bản gốc, ngắn hơn và dễ sửa hơn, dựa trên pandas và DuckDB. Bản Rust là bản viết lại thành một file chạy duy nhất: khởi động nhanh hơn 4,4 lần, mở trang nhanh hơn 13–34 lần, trả lời agent (Quick) nhanh hơn 8 lần và dùng ít bộ nhớ hơn 3,7 lần; đổi lại mã dài gần gấp đôi và mỗi lần sửa logic phải biên dịch lại.
-- Cho logic Rust chạy trên dữ liệu của bản Python thì mọi ứng viên, chỉ số và điểm đánh giá **trùng khớp** với bản Python ([mục 3](#3-kiểm-tra-tương-đương-giữa-hai-bản)). Chênh lệch precision giữa hai bản là do **dữ liệu** khác nhau, không do code ([mục 5](#5-so-sánh-độ-chính-xác-của-detector)). Khác biệt duy nhất về code là phần đuôi của mã bằng chứng.
+- Cho logic Rust chạy trên dữ liệu của bản Python thì mọi ứng viên, chỉ số, mã bằng chứng và điểm đánh giá **trùng khớp** với bản Python ([mục 3](#3-kiểm-tra-tương-đương-giữa-hai-bản)). Chênh lệch precision giữa hai bản là do **dữ liệu** khác nhau, không do code ([mục 5](#5-so-sánh-độ-chính-xác-của-detector)).
+- Ba lỗi tìm ra khi viết tài liệu này đã được sửa ở cả hai bản ([mục 9](#9-các-lỗi-đã-sửa-khi-lập-tài-liệu)).
 
 ---
 
@@ -113,7 +114,7 @@ Ngoài ra còn công cụ **coverage**: tóm tắt độ phủ dữ liệu của
 
 Mỗi kết quả của công cụ là một đối tượng bằng chứng gồm: mã, phiên bản dữ liệu, phiên bản chỉ số, phân khúc, cửa sổ thời gian, các chỉ số (giá trị, đơn vị, công thức, tử số, mẫu số), cờ chất lượng, trạng thái đủ điều kiện, lý do, lưu ý, và vết tính toán.
 
-Mã bằng chứng có dạng `EV-{TÍN HIỆU}-{VÙNG}{NGÀNH}-{6 ký tự băm}`, ví dụ `EV-EMG-CP-59FAEE`. Phần băm tính từ chuỗi `công cụ|phiên bản dữ liệu|phiên bản chỉ số|vùng|ngành` (bản Python dùng SHA-1, bản Rust dùng SHA-256), nên cùng dữ liệu luôn cho cùng mã. Agent chỉ được trích dẫn mã có trong thư viện bằng chứng.
+Mã bằng chứng có dạng `EV-{TÍN HIỆU}-{VÙNG}{NGÀNH}-{6 ký tự băm}`, ví dụ `EV-EMG-CP-59FAEE`. Phần băm tính từ chuỗi `công cụ|phiên bản dữ liệu|phiên bản chỉ số|vùng|ngành` bằng SHA-1 ở cả hai bản, nên cùng dữ liệu luôn cho cùng mã, dù chạy bản nào. Agent chỉ được trích dẫn mã có trong thư viện bằng chứng.
 
 ## 6. Agent
 
@@ -148,8 +149,8 @@ flowchart LR
 ### 6.3 Mô hình ngôn ngữ cục bộ
 
 - **Model:** `qwen2.5:1.5b` (lượng tử Q4_K_M, khoảng 1 GB) chạy bằng Ollama tại `127.0.0.1:11434`. Không có dữ liệu nào rời khỏi máy.
-- **Đầu ra:** bị ràng buộc theo JSON schema của kế hoạch; nhiệt độ 0, seed 42.
-- **Giới hạn token:** 380 token cho kế hoạch, 600 token cho lời giải thích.
+- **Đầu ra:** bị ràng buộc theo JSON schema của kế hoạch; nhiệt độ 0, seed 42. Schema giới hạn cả độ dài: mỗi ô văn bản tự do (`clarification`, `refusal_reason`, mỗi dòng `assumptions`) tối đa 160 ký tự, mã bằng chứng tối đa 24 ký tự, mỗi danh sách không dài hơn số giá trị hợp lệ.
+- **Giới hạn token:** 512 token cho kế hoạch (kế hoạch thường dùng khoảng 170–210), 600 token cho lời giải thích.
 - **Chọn thiết bị:** chạy hoàn toàn trên GPU nếu VRAM trống ≥ dung lượng model + 0,3 GB dự phòng; nếu không, Ollama chia lớp giữa GPU và CPU. Số luồng CPU bằng số nhân vật lý.
 - **Khi không có Ollama:** dùng bộ lập kế hoạch theo luật từ khóa (chế độ *Quick*). Kết quả vẫn đúng, chỉ phần giải thích do code viết.
 
@@ -215,7 +216,7 @@ Khi chạy trên Vercel (biến `VERCEL` có giá trị), cả hai bản tự ch
 | `reports/` | Nội dung brief, xuất DOCX | 100 |
 | `data/` | Bộ sinh dữ liệu, file mẫu, thẻ dữ liệu | ~300 |
 | `eval/` | Bộ câu hỏi, chạy benchmark | ~160 |
-| `tests/` | 66 test | ~660 |
+| `tests/` | 67 test | ~670 |
 
 Tổng khoảng 4.500 dòng Python, kể cả test.
 
@@ -264,7 +265,7 @@ uv pip --python .venv install -r requirements-dev.txt
 | `src/web/` | Router axum, trạng thái, đăng nhập, dựng dữ liệu trang, template | ~1.800 |
 | `src/generator.rs`, `rng.rs` | Bộ sinh dữ liệu | ~590 |
 | `src/report.rs`, `eval.rs`, `main.rs` | DOCX, benchmark, CLI | ~810 |
-| `tests/` | 49 test tích hợp | ~970 |
+| `tests/` | 52 test tích hợp | ~1.010 |
 
 Tổng khoảng 8.200 dòng Rust, kể cả test.
 
@@ -312,9 +313,9 @@ Vì hai bản sinh ra hai file dữ liệu khác nhau, so sánh kết quả củ
 | Agent chế độ Quick | 12/12 câu hỏi, 12/12 kế hoạch, 14/14 tình huống bất lợi, 12/12 kiểm chứng |
 | Danh sách ứng viên câu T04 (mùa vụ) và T06 (đại dương xanh) | Trùng với bản Python: AW, DH, FK, CM và BJ, CP, EL, BN, FW |
 | Câu hỏi "Region C … persistent growth and high external sourcing" | 13/13 chỉ số trùng khớp cả giá trị, tử số và mẫu số (sai lệch < 10⁻⁶) |
-| Mã bằng chứng | **Khác phần đuôi**: Python `EV-EMG-CP-59FAEE`, Rust `EV-EMG-CP-DFDBC9` |
+| Mã bằng chứng | Trùng khớp, ví dụ `EV-EMG-CP-59FAEE` và `EV-UNT-CP-5E07A3` ở cả hai bản (trước khi sửa: khác phần đuôi, xem bên dưới) |
 
-**Kết luận:** logic tính toán và agent của hai bản tương đương nhau. Khác biệt duy nhất tìm thấy là cách tạo mã bằng chứng: cả hai băm cùng một chuỗi `công cụ|phiên bản dữ liệu|phiên bản chỉ số|vùng|ngành`, nhưng bản Python lấy 6 ký tự đầu của **SHA-1**, bản Rust lấy của **SHA-256**. Hệ quả: một brief tạo ở bản này trích dẫn mã mà bản kia không nhận ra. Nên thống nhất một hàm băm (xem [Khuyến nghị](#7-khuyến-nghị)).
+**Kết luận:** logic tính toán và agent của hai bản tương đương nhau. Lần đo đầu tiên tìm ra đúng một khác biệt: cả hai băm cùng một chuỗi `công cụ|phiên bản dữ liệu|phiên bản chỉ số|vùng|ngành` để tạo mã bằng chứng, nhưng bản Python lấy 6 ký tự đầu của **SHA-1**, còn bản Rust lấy của **SHA-256** (Rust ra `EV-EMG-CP-DFDBC9` thay vì `EV-EMG-CP-59FAEE`). Hệ quả: một brief tạo ở bản này trích dẫn mã mà bản kia không nhận ra. Bản Rust đã chuyển sang SHA-1; chạy lại thì mọi mã trùng khớp, và một test của bản Rust kiểm tra mã của nó bằng mã bản Python tạo ra.
 
 ## 4. Hiệu năng
 
@@ -334,7 +335,7 @@ Vì hai bản sinh ra hai file dữ liệu khác nhau, so sánh kết quả củ
 | Hỏi agent (Quick), trung vị | 82,0 ms | 9,8 ms | 8 lần |
 | Hỏi agent (Quick), chậm nhất | 247,8 ms | 35,2 ms | 7 lần |
 | Bộ nhớ (RSS) sau khi đo | 156 MB | 42 MB | ít hơn 3,7 lần |
-| Agent Quick trong benchmark, chỉ tính phần xử lý, cùng dữ liệu (trung vị / chậm nhất) | 6,1 / 293,8 ms | 0,5 / 153,6 ms | ~12 lần ở trung vị |
+| Agent Quick trong benchmark, chỉ tính phần xử lý, cùng dữ liệu (trung vị / chậm nhất) | 5,8 / 293,5 ms | 0,3 / 64,4 ms | ~19 lần ở trung vị |
 | Sinh dữ liệu 36 tháng, seed 42 | 2,8–3,1 s (gồm khởi động Python) | 0,23–0,25 s | ~12 lần |
 
 **Đọc kết quả:**
@@ -345,26 +346,32 @@ Vì hai bản sinh ra hai file dữ liệu khác nhau, so sánh kết quả củ
 
 ### 4.2 Chế độ Thorough (có LLM)
 
-Hai benchmark chạy **liền nhau, cùng dữ liệu** (dữ liệu Python, `ds-3241d22da040`), cùng model `qwen2.5:1.5b` chạy hoàn toàn trên GPU, cùng 26 câu hỏi.
+Hai benchmark chạy **liền nhau, cùng dữ liệu** (dữ liệu Python, `ds-3241d22da040`), cùng model `qwen2.5:1.5b` chạy hoàn toàn trên GPU, cùng 26 câu hỏi. Số liệu dưới đây là sau khi sửa các lỗi ở [mục 9](#9-các-lỗi-đã-sửa-khi-lập-tài-liệu).
 
 | | Python | Rust |
 |---|---|---|
 | Câu hỏi trả lời đúng | 12/12 | 12/12 |
 | Kế hoạch đúng | 12/12 | 12/12 |
 | Tình huống bất lợi xử lý đúng | 14/14 | 14/14 |
-| Kiểm chứng không có lỗi | **11/12** | 12/12 |
-| Kế hoạch do model lập | 13 | 14 |
-| Trong đó bị sửa lại phạm vi | 9 | 11 |
-| Lời giải thích do model viết (qua kiểm tra) | 10 | 11 |
-| Thời gian trung vị mỗi câu | 4,24 s | 2,46 s |
-| Chậm nhất | 11,5 s | 10,0 s |
+| Bằng chứng qua kiểm chứng | 12/12 | 12/12 |
+| Kế hoạch do model lập (trên 17 câu tới được bước lập kế hoạch; 9 câu còn lại bị policy guard chặn trước) | 17 | 17 |
+| Trong đó bị sửa lại phạm vi | 12 | 12 |
+| Lời giải thích do model viết, được giữ | 10 | 10 |
+| Lời giải thích do model viết, bị loại và thay bằng văn bản do code | 1 | 1 |
+| Thời gian trung vị mỗi câu | 4,30 s | 2,16 s |
+| Chậm nhất | 10,7 s | 10,8 s |
+| Tổng thời gian 26 câu | 124 s | 94 s |
 
-**Đọc kết quả:**
+Hai bản cho **cùng kết quả ở từng câu**: cùng nguồn kế hoạch, cùng số lần gọi model, cùng ứng viên.
 
-- **Thời gian** gần như toàn bộ là thời gian model sinh chữ; phần xử lý của chính chương trình chỉ vài chục mili giây (mục 4.1). Bản Rust nhanh hơn khoảng 1,7 lần ở trung vị, nhưng chưa tách được bao nhiêu là do cách gọi Ollama (độ dài prompt, số lần model chạy tới giới hạn token) và bao nhiêu là do ngẫu nhiên giữa hai lần chạy. Không nên coi con số này là chênh lệch tốc độ của ngôn ngữ.
-- **Kết quả dao động giữa các lần chạy** dù nhiệt độ bằng 0. Bốn câu T01, T08, T10, T12 đổi qua lại giữa "model lập kế hoạch" và "dùng luật từ khóa". Nguyên nhân quan sát được: kế hoạch model viết đôi khi dài quá giới hạn 380 token, bị cắt và bị loại. Câu T01 của bản Python bị cắt cả hai lần chạy lại sau đó.
-- **Vì sao bản Python chỉ 11/12 ở mục kiểm chứng:** ở câu T01, lời giải thích do model viết không qua bộ kiểm tra nên bị bỏ; người dùng thấy văn bản do code viết, và mọi chỉ số đều đúng. Nhưng cả hai bản đều **cộng lỗi của lời giải thích bị loại vào báo cáo kiểm chứng bằng chứng**, nên một lần bộ an toàn làm đúng việc lại hiện ra như một lỗi kiểm chứng. Đây là lỗi đo lường chung của cả hai bản; nên tách thành hai chỉ số riêng.
-- Kế hoạch bị sửa phạm vi ở 9–11 trên 13–14 lần: model 1.5B vẫn hay tự thêm vùng hoặc ngành mà câu hỏi không nhắc, đúng như ghi trong `SYSTEM_CARD.md`.
+**Vì sao bản Python chậm hơn dù gọi model cùng số lần:**
+
+- Tham số gửi tới Ollama giống hệt nhau (`num_ctx` 4096, 4 luồng, `num_batch` 512, nhiệt độ 0, seed 42), prompt cũng vậy (840 token đầu vào).
+- Khác nhau ở **schema của kế hoạch**. Schema của bản Python có 13 trường; bản Rust bỏ ba trường `period`, `ranking`, `assumptions`, nên model viết ít chữ hơn. Đo trực tiếp trên 3 câu, cùng model và cùng tham số: schema Python cho 164–207 token đầu ra, mất 2,1–3,0 giây; schema Rust cho 114–140 token, mất 1,4–1,8 giây. Tốc độ sinh như nhau (74–83 token/giây).
+- Trung vị bị kéo về phía các câu chỉ gọi model một lần (chỉ lập kế hoạch), nơi khác biệt này chiếm gần hết thời gian, nên trung vị chênh khoảng 2 lần. Tính tổng 26 câu thì chỉ chênh 1,3 lần.
+- **Hệ quả về hành vi:** bản Rust không bao giờ nhận được `ranking` từ model, nên luôn sắp xếp theo chỉ số mặc định của công cụ. Bản Python dùng `ranking` của model khi kế hoạch không bị thay bằng kế hoạch theo từ khóa. Trên bộ câu hỏi đánh giá, điều này không làm đổi kết quả nào, nhưng đây là một chỗ hai bản còn khác nhau (xem [Khuyến nghị](#7-khuyến-nghị)).
+
+Kế hoạch bị sửa phạm vi ở 12 trên 17 lần: model 1.5B vẫn hay tự thêm vùng hoặc ngành mà câu hỏi không nhắc, đúng như ghi trong `SYSTEM_CARD.md`.
 
 ### 4.3 Phát triển và triển khai
 
@@ -374,7 +381,7 @@ Hai benchmark chạy **liền nhau, cùng dữ liệu** (dữ liệu Python, `ds
 | Phụ thuộc | 15 gói trực tiếp, ~137 MB | 195 crate, biên dịch vào 1 file |
 | Sản phẩm chạy | Mã nguồn + môi trường Python | `vatopp.exe` 9,7 MB |
 | Build | Không cần | Release: khoảng 7 phút lần đầu, 2 phút 42 giây khi thư viện đã biên dịch sẵn |
-| Bộ test | 66 test, 24,9 giây | 49 test, 1,7 giây chạy + 1 phút 50 giây biên dịch |
+| Bộ test | 67 test, 17–25 giây | 52 test, khoảng 2 giây chạy + 1–2 phút biên dịch |
 | Sửa một ngưỡng hoặc template | Sửa file, khởi động lại | Ngưỡng và template: sửa file, khởi động lại; logic: biên dịch lại |
 
 ## 5. So sánh độ chính xác của detector
@@ -427,27 +434,39 @@ Nhiều ứng viên "không có nhãn" là phân khúc đã được cài một 
 ### 6.3 Rủi ro khi giữ cả hai bản
 
 - **Lệch nhau theo thời gian.** Template, CSS, câu hỏi đánh giá và cấu hình đang được chép tay giữa hai repo. Mỗi lần sửa bản này mà quên bản kia, hai bản sẽ trả kết quả khác nhau mà không ai biết.
-- **Hai bộ số liệu.** Vì dữ liệu khác nhau, mọi con số trình bày (độ chính xác, số ứng viên, mã bằng chứng) phải ghi rõ lấy từ bản nào.
+- **Hai bộ số liệu.** Khi mỗi bản dùng dữ liệu tự sinh, mọi con số trình bày (độ chính xác, số ứng viên, mã bằng chứng) phải ghi rõ lấy từ bản nào.
 - **Hai lần làm việc.** Mỗi sửa lỗi phải làm hai lần, kèm hai bộ test.
 
 ## 7. Khuyến nghị
 
 1. **Chọn một bản làm bản nộp chính.** Nên chọn bản Python: nó là bản gốc, có đầy đủ thẻ hệ thống và thẻ dữ liệu, và các con số trong mọi tài liệu đều lấy từ dữ liệu của nó. Bản Rust nên được giới thiệu như bản triển khai hiệu năng cao cho cùng thiết kế.
 2. **Cho bản Rust dùng chung dữ liệu với bản Python** (đọc file CSV và truth manifest của bản Python thay vì tự sinh). Phép thử ở mục 3 cho thấy khi đó hai bản cho cùng ứng viên, cùng chỉ số và cùng điểm đánh giá.
-3. **Thống nhất hàm băm của mã bằng chứng** (cùng SHA-1 hoặc cùng SHA-256), để một brief tạo ở bản này vẫn mở được bằng chứng ở bản kia.
-4. **Biến phép thử ở mục 3 thành test tự động:** chạy cả hai bản trên cùng dữ liệu và cùng bộ câu hỏi, so sánh danh sách ứng viên, chỉ số và mã bằng chứng. Test này sẽ bắt được mọi lệch logic giữa hai bản.
+3. **Dùng chung một schema kế hoạch:** hoặc bản Rust thêm `ranking` (và `assumptions` nếu muốn hiện giả định của model), hoặc bản Python bỏ ba trường thừa để nhanh hơn khoảng 1,5 lần ở bước lập kế hoạch (mục 4.2).
+4. **Biến phép thử ở mục 3 thành test tự động:** chạy cả hai bản trên cùng dữ liệu và cùng bộ câu hỏi, so sánh danh sách ứng viên, chỉ số và mã bằng chứng. Test này sẽ bắt được mọi lệch logic giữa hai bản. Hiện mới có test so mã bằng chứng với giá trị bản Python tạo ra.
 5. **Đưa phần dùng chung về một nơi** (template, CSS, JS, `config/`, `eval/questions.yaml`), ví dụ một thư mục chung được đồng bộ bằng script, để không phải chép tay.
-6. **Tách chỉ số đánh giá:** đếm riêng "lời giải thích bị loại" và "bằng chứng không qua kiểm chứng"; đồng thời tăng giới hạn token của bước lập kế hoạch hoặc rút gọn schema để model không bị cắt giữa chừng. Cần sửa ở cả hai bản.
-7. **Viết system card cho bản Rust** hoặc dẫn về system card của bản Python, kèm số liệu riêng của nó.
+6. **Viết system card cho bản Rust** hoặc dẫn về system card của bản Python, kèm số liệu riêng của nó.
 
 ## 8. Hạn chế chung của hệ thống
 
 - **Lời giải thích của model có thể sai về ý.** Bộ kiểm tra chỉ bắt con số và mã bằng chứng không có thật, không bắt được câu sai về ý nghĩa. Ví dụ đã gặp: model viết rằng đỉnh mùa vụ "không lặp lại ở năm kiểm tra" trong khi số liệu cho thấy có lặp lại. Số liệu hiển thị dưới mỗi kết quả mới là căn cứ.
-- **Model 1.5B hay tự mở rộng phạm vi.** Trong benchmark, 9–11 trên 13–14 kế hoạch do model lập phải được sửa lại cho khớp câu hỏi. Điểm "kế hoạch đúng 12/12" ở chế độ Thorough là điểm của model *cộng với* bước đối chiếu phạm vi.
+- **Model 1.5B hay tự mở rộng phạm vi.** Trong benchmark, 12 trên 17 kế hoạch do model lập phải được sửa lại cho khớp câu hỏi. Điểm "kế hoạch đúng 12/12" ở chế độ Thorough là điểm của model *cộng với* bước đối chiếu phạm vi.
 - **Giá trị hóa đơn chỉ là đại diện cho cầu.** Nó không đo sản lượng, năng lực hay lợi nhuận; tăng trưởng có thể do giá; số người bán chỉ phản ánh việc có xuất hóa đơn.
 - **Dữ liệu giả lập sạch hơn dữ liệu thật,** nên điểm của detector ở đây không áp dụng được cho dữ liệu thật.
-- **Kết quả chế độ LLM không ổn định tuyệt đối** giữa các lần chạy, dù nhiệt độ bằng 0 (mục 4.2). Benchmark nên chạy nhiều lần và báo khoảng dao động.
+- **Độ ổn định của chế độ LLM mới được đo hai lần.** Trước khi sửa lỗi lặp chữ (mục 9), bốn câu đổi qua lại giữa kế hoạch của model và kế hoạch theo từ khóa giữa các lần chạy. Sau khi sửa, hai lần chạy (mỗi bản một lần) cho cùng kết quả ở từng câu. Benchmark nên chạy nhiều lần và báo khoảng dao động.
 - **Chưa chạy baseline "LLM đọc thẳng bảng tổng hợp, không dùng công cụ"** như đề cương đánh giá yêu cầu.
+
+## 9. Các lỗi đã sửa khi lập tài liệu
+
+Việc đo đạc để viết tài liệu này tìm ra bốn lỗi. Cả bốn đã được sửa ở cả hai bản (ngày 17/12/2026), có test, rồi đo lại.
+
+| Lỗi | Ảnh hưởng | Cách sửa | Kết quả sau khi sửa |
+|---|---|---|---|
+| **Mã bằng chứng dùng hai hàm băm khác nhau** (Python SHA-1, Rust SHA-256) | Brief tạo ở bản này trích dẫn mã mà bản kia không nhận ra | Bản Rust chuyển sang SHA-1 (crate `sha1`) | Trên cùng dữ liệu, mọi mã trùng khớp. Test mới của bản Rust so mã với giá trị bản Python tạo ra (`EV-EMG-CP-59FAEE`, `EV-COV-ALLALL-33277E`) |
+| **Lời giải thích bị loại bị tính là lỗi kiểm chứng bằng chứng** | Khi bộ kiểm tra loại đúng một lời giải thích sai, benchmark lại báo "kiểm chứng 11/12" dù mọi số liệu đều đúng | Lỗi của lời giải thích được ghi riêng (`narrative_issues`), không vào `issues`. Benchmark báo riêng số lời giải thích bị loại; trang Agent, brief và DOCX ghi thêm một câu khi lời giải thích của model bị thay | Kiểm chứng bằng chứng 12/12 ở cả hai bản; 1 lời giải thích bị loại được đếm riêng |
+| **Model lặp một câu vô tận khi lập kế hoạch** | Model 1.5B viết lặp đi lặp lại một câu trong ô `clarification` cho tới khi chạm giới hạn token (có câu chạm cả 1.500 token). Kế hoạch bị cắt và bị bỏ, nên 3–4 câu hỏi dùng luật từ khóa thay vì model, và kết quả đổi giữa các lần chạy | Schema giới hạn độ dài: ô văn bản tự do tối đa 160 ký tự, mã bằng chứng 24 ký tự, mỗi danh sách tối đa bằng số giá trị hợp lệ (Ollama áp các giới hạn này khi sinh chữ). Giới hạn token của bước lập kế hoạch tăng từ 380 lên 512 để có dư. Phiên bản prompt lên `planner-1.2.0-local` | Câu từng chạm giới hạn giờ dừng ở 171 token. Cả 17/17 câu tới bước lập kế hoạch đều có kế hoạch của model (trước: 13–14) |
+| **Thông báo chọn thiết bị của bản Rust làm tròn sai** (cùng lỗi đã sửa ở bản Python trước đó) | Có thể hiện "1.9 GB free VRAM < ~1.9 GB needed"; thông báo chạy GPU không nhắc phần VRAM dự phòng | Làm tròn xuống số VRAM trống khi hiển thị, so sánh với mức cần đã làm tròn, ghi rõ "+ 0.3 GB reserve" như bản Python | Test mới với 1.741, 1.945, 1.946 và 3.900 MB trống, cùng các giá trị như test của bản Python |
+
+Sau khi sửa: bản Python có 67 test, bản Rust 52 test, tất cả đều đạt.
 
 ## Phụ lục. Biến môi trường
 

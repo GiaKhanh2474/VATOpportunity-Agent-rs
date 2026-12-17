@@ -7,6 +7,6 @@ model: qwen2.5:1.5b
 device: auto
 num_ctx: 4096
 max_output_tokens: 600
-planner_max_tokens: 380
+planner_max_tokens: 512
 keep_alive: 30m
 timeout_seconds: 60

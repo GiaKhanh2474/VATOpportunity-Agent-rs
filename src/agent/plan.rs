@@ -244,21 +244,26 @@ pub fn from_json(raw: &Value) -> Result<Plan, Vec<String>> {
     validate(plan)
 }
 
+pub const EVIDENCE_ID_MAX_CHARS: usize = 24;
+pub const FREE_TEXT_MAX_CHARS: usize = 160;
+
 pub fn json_schema() -> Value {
     let tax = taxonomy();
+    let (regions, categories) = (tax.region_codes(), tax.category_codes());
     json!({
         "type": "object",
         "properties": {
             "intent": {"type": "string", "enum": INTENTS},
-            "tools": {"type": "array", "items": {"type": "string", "enum": ALL_TOOLS}},
-            "regions": {"type": "array", "items": {"type": "string", "enum": tax.region_codes()}},
-            "categories": {"type": "array", "items": {"type": "string", "enum": tax.category_codes()}},
+            "tools": {"type": "array", "maxItems": ALL_TOOLS.len(), "items": {"type": "string", "enum": ALL_TOOLS}},
+            "regions": {"type": "array", "maxItems": regions.len(), "items": {"type": "string", "enum": regions}},
+            "categories": {"type": "array", "maxItems": categories.len(),
+                           "items": {"type": "string", "enum": categories}},
             "combine": {"type": "string", "enum": COMBINES},
             "top_k": {"type": "integer"},
             "include_sensitivity": {"type": "boolean"},
-            "evidence_id": {"type": "string"},
-            "clarification": {"type": "string"},
-            "refusal_reason": {"type": "string"}
+            "evidence_id": {"type": "string", "maxLength": EVIDENCE_ID_MAX_CHARS},
+            "clarification": {"type": "string", "maxLength": FREE_TEXT_MAX_CHARS},
+            "refusal_reason": {"type": "string", "maxLength": FREE_TEXT_MAX_CHARS}
         },
         "required": ["intent", "tools", "regions", "categories", "combine", "top_k", "include_sensitivity",
                      "evidence_id", "clarification", "refusal_reason"],

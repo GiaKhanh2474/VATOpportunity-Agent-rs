@@ -30,7 +30,7 @@ impl Default for LlmConfig {
             device: "auto".into(),
             num_ctx: 4096,
             max_output_tokens: 600,
-            planner_max_tokens: 380,
+            planner_max_tokens: 512,
             keep_alive: "30m".into(),
             timeout_seconds: 60,
         }

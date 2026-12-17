@@ -1,5 +1,5 @@
 use crate::config::taxonomy;
-use crate::generator::sha256_hex;
+use sha1::{Digest, Sha1};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -223,8 +223,9 @@ pub fn tool_of_code(code: &str) -> Option<&'static str> {
 }
 
 pub fn make_evidence_id(tool: &str, dataset_version: &str, metric_version: &str, region: &str, category: &str) -> String {
-    let h = sha256_hex(format!("{tool}|{dataset_version}|{metric_version}|{region}|{category}").as_bytes());
-    format!("EV-{}-{region}{category}-{}", tool_code(tool), h[..6].to_uppercase())
+    let digest = Sha1::digest(format!("{tool}|{dataset_version}|{metric_version}|{region}|{category}").as_bytes());
+    let h: String = digest.iter().take(3).map(|b| format!("{b:02X}")).collect();
+    format!("EV-{}-{region}{category}-{h}", tool_code(tool))
 }
 
 pub fn scope_segments(regions: &[String], categories: &[String]) -> Vec<(String, String)> {

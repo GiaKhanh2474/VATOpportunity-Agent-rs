@@ -31,7 +31,7 @@
 <ul class="facts">{% for s in b.limitations %}<li>{{ s }}</li>{% endfor %}</ul>
 <h2>5. Provenance</h2>
 <ol class="small">{% for s in run.trace %}<li><b>{{ s.state }}</b> [{{ s.status }}] {{ s.detail }}</li>{% endfor %}</ol>
-{% if run.verification %}<p class="small">Verification: {{ run.verification.checked_metrics }} metrics recomputed, {{ run.verification.independent_checks }} independent checks, {{ run.verification.issues|length }} issue(s).</p>{% endif %}
+{% if run.verification %}<p class="small">Verification: {{ run.verification.checked_metrics }} metrics recomputed, {{ run.verification.independent_checks }} independent checks, {{ run.verification.issues|length }} issue(s).{% if run.verification.narrative_issues %} The local model's explanation failed the claim check ({{ run.verification.narrative_issues|length }} issue(s)) and was replaced by code-generated text.{% endif %}</p>{% endif %}
 <h2>6. Reviewer opinion</h2>
 <p>{{ b.opinion or "(no opinion recorded)" }}</p>
 {% if b.reviewer %}<p class="small muted">{{ b.status }} · {{ b.reviewer }} · {{ b.reviewed_at }}</p>{% endif %}

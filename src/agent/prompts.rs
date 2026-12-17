@@ -1,7 +1,7 @@
 use crate::config::taxonomy;
 use serde_json::{json, Value};
 
-pub const PROMPT_VERSION: &str = "planner-1.1.0-local/narrator-1.1.0-local";
+pub const PROMPT_VERSION: &str = "planner-1.2.0-local/narrator-1.1.0-local";
 
 pub fn planner_system() -> String {
     let tax = taxonomy();

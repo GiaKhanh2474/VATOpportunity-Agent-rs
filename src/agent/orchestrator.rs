@@ -313,7 +313,7 @@ impl Orchestrator {
                             Self::step(run, "EXPLANATION", "ok", "LLM explanation passed claim checks".into(), t);
                         } else {
                             let n = nrep.issues.len();
-                            report.issues.extend(nrep.issues.into_iter().map(|i| format!("narrative: {i}")));
+                            report.narrative_issues = nrep.issues;
                             Self::step(run, "EXPLANATION", "fallback",
                                        format!("LLM text rejected ({n} issue(s)); deterministic text used"), t);
                         }

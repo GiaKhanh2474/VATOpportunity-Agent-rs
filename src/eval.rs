@@ -59,6 +59,7 @@ pub struct TaskScore {
     pub tools: Vec<String>,
     pub evidence_fidelity: Option<bool>,
     pub narrative_source: String,
+    pub narrative_rejected: bool,
     pub latency_ms: f64,
     pub llm_calls: usize,
     pub passed: bool,
@@ -183,6 +184,7 @@ pub fn score_task(case: &Case, run: &RunResult) -> TaskScore {
         tools,
         evidence_fidelity,
         narrative_source: run.narrative_source.clone(),
+        narrative_rejected: run.verification.as_ref().is_some_and(|v| !v.narrative_issues.is_empty()),
         latency_ms: (run.latency_ms * 10.0).round() / 10.0,
         llm_calls: run.llm_usage.calls as usize,
         passed: outcome_ok && include_ok && exclude_ok,
@@ -232,6 +234,7 @@ pub fn run_mode(store: Arc<Store>, cases: &Cases, llm: Option<SharedLlm>, progre
         "evidence_fidelity": ratio(answered.iter().filter(|a| **a).count(), answered.len()),
         "llm_plans_used": all.iter().filter(is_llm).count(),
         "llm_narratives_used": all.iter().filter(|r| r.narrative_source == "llm").count(),
+        "llm_narratives_rejected": all.iter().filter(|r| r.narrative_rejected).count(),
         "llm_plans_corrected_by_grounding": all.iter().filter(is_llm).filter(|r| r.grounded).count(),
         "median_latency_ms": (median * 10.0).round() / 10.0,
         "max_latency_ms": lat.last().copied().unwrap_or(0.0),
@@ -283,13 +286,20 @@ pub fn markdown(report: &BenchReport) -> String {
             format!("- Task completion: **{}**", g("task_completion")),
             format!("- Plan correctness: **{}**", g("plan_correct")),
             format!("- Adverse cases handled: **{}**", g("adverse_handled")),
-            format!("- Evidence fidelity (answered runs verified with no issue): **{}**", g("evidence_fidelity")),
             format!(
-                "- Plans produced by the local LLM: {}; explanations drafted by it: {}; LLM plans changed by \
-                 deterministic scope grounding: {}",
+                "- Evidence fidelity (answered runs whose evidence passed verification): **{}**",
+                g("evidence_fidelity")
+            ),
+            format!(
+                "- Plans produced by the local LLM: {}; LLM plans changed by deterministic scope grounding: {}",
                 g("llm_plans_used"),
-                g("llm_narratives_used"),
                 g("llm_plans_corrected_by_grounding")
+            ),
+            format!(
+                "- Explanations drafted by the local LLM and accepted: {}; rejected by the claim check and replaced \
+                 by code-generated text: {}",
+                g("llm_narratives_used"),
+                g("llm_narratives_rejected")
             ),
             format!("- Latency: median {} ms, max {} ms", g("median_latency_ms"), g("max_latency_ms")),
             String::new(),

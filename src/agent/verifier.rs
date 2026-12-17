@@ -19,6 +19,8 @@ pub struct VerificationReport {
     pub independent_checks: usize,
     pub narrative_checks: usize,
     pub issues: Vec<String>,
+    #[serde(default)]
+    pub narrative_issues: Vec<String>,
 }
 
 impl VerificationReport {

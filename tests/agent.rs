@@ -168,9 +168,31 @@ fn orchestrator_rejects_narrative_with_invented_number() {
     let p = plan(json!({"tools": ["detect_emerging"], "regions": ["C"]}));
     let run = run_with(vec![Ok(p), Ok(narr)], "emerging in Region C");
     assert_eq!(run.narrative_source, "deterministic");
-    let issues = &run.verification.as_ref().unwrap().issues;
+    let v = run.verification.as_ref().unwrap();
+    assert!(v.ok() && v.issues.is_empty(), "{:?}", v.issues);
+    let issues = &v.narrative_issues;
     assert!(issues.iter().any(|i| i.contains("unverified number")), "{issues:?}");
     assert!(issues.iter().any(|i| i.contains("unknown evidence id")), "{issues:?}");
+}
+
+#[test]
+fn evidence_ids_match_the_python_edition() {
+    use vatopp::evidence::make_evidence_id;
+    assert_eq!(make_evidence_id("detect_emerging", "ds-3241d22da040", "1.0.0", "C", "P"), "EV-EMG-CP-59FAEE");
+    assert_eq!(make_evidence_id("get_coverage", "ds-x", "1.0.0", "ALL", "ALL"), "EV-COV-ALLALL-33277E");
+}
+
+#[test]
+fn plan_schema_bounds_every_free_text_field() {
+    use vatopp::agent::plan::{json_schema, FREE_TEXT_MAX_CHARS};
+    let s = json_schema();
+    let p = &s["properties"];
+    assert_eq!(p["clarification"]["maxLength"], FREE_TEXT_MAX_CHARS);
+    assert_eq!(p["refusal_reason"]["maxLength"], FREE_TEXT_MAX_CHARS);
+    assert!(p["evidence_id"]["maxLength"].as_u64().unwrap() as usize >= "EV-COV-ALLALL-ABCDEF".len());
+    for k in ["tools", "regions", "categories"] {
+        assert!(p[k]["maxItems"].is_u64(), "{k}");
+    }
 }
 
 #[test]
@@ -250,4 +272,33 @@ fn narrative_rejects_unknown_numbers() {
     let mut rep = VerificationReport::default();
     verify_narrative(&narrative, &[ev], &mut rep);
     assert!(!rep.ok());
+}
+
+fn profile_with_free_vram(free_mb: u64) -> vatopp::llm::hardware::HardwareProfile {
+    use vatopp::llm::hardware::{Gpu, HardwareProfile};
+    HardwareProfile {
+        cpu_physical: 4,
+        cpu_logical: 8,
+        ram_total_gb: 16.0,
+        ram_available_gb: 8.0,
+        gpus: vec![Gpu { name: "Test GPU".into(), total_mb: 4096, free_mb, memory_total_gb: 4.0 }],
+    }
+}
+
+#[test]
+fn device_reason_counts_the_vram_reserve() {
+    use vatopp::llm::hardware::recommend;
+    let cases = [
+        (1741, "hybrid", Some("1.7 GB free VRAM < ~1.9 GB needed (model ~1.6 GB + 0.3 GB reserve)")),
+        (1945, "hybrid", Some("1.8 GB free VRAM < ~1.9 GB needed")),
+        (1946, "gpu", None),
+        (3900, "gpu", Some("3.8 GB free VRAM fits the model (~1.6 GB + 0.3 GB reserve)")),
+    ];
+    for (free_mb, device, text) in cases {
+        let rec = recommend(&profile_with_free_vram(free_mb), "qwen2.5:1.5b", "auto", 4096);
+        assert_eq!(rec.device, device, "{free_mb} MB: {}", rec.reason);
+        if let Some(t) = text {
+            assert!(rec.reason.contains(t), "{free_mb} MB: {}", rec.reason);
+        }
+    }
 }

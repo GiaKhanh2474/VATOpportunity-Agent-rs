@@ -124,6 +124,9 @@ fn cmd_ask(question: &str, no_llm: bool, as_json: bool, report: Option<PathBuf>)
                 "Verification: {} metrics, {} independent checks, {} narrative checks, issues: {issues}",
                 v.checked_metrics, v.independent_checks, v.narrative_checks
             );
+            if !v.narrative_issues.is_empty() {
+                println!("LLM explanation rejected by the claim check: {}", v.narrative_issues.join("; "));
+            }
         }
         if run.llm_usage.calls > 0 {
             println!(

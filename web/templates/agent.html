@@ -54,7 +54,7 @@
       <h3>Suggested corroboration</h3><ul class="facts">{% for s in run.narrative.next_steps %}<li>{{ s }}</li>{% endfor %}</ul>
     {% endif %}
     {% if run.verification %}
-      <p class="small muted">Verification: {{ run.verification.checked_metrics }} metrics recomputed from their formulas, {{ run.verification.independent_checks }} independent recomputations from the raw rows, {{ run.verification.issues|length }} issue(s).</p>
+      <p class="small muted">Verification: {{ run.verification.checked_metrics }} metrics recomputed from their formulas, {{ run.verification.independent_checks }} independent recomputations from the raw rows, {{ run.verification.issues|length }} issue(s).{% if run.verification.narrative_issues %} The local model's explanation failed the claim check ({{ run.verification.narrative_issues|length }} issue(s)) and was replaced by code-generated text.{% endif %}</p>
     {% endif %}
   {% endif %}
   <p class="no-print">
